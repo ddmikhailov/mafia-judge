@@ -153,7 +153,7 @@ details[open] > summary::after { content: "−"; }
 .tournament-score { display: grid; flex: 0 0 auto; min-width: 104px; padding: 16px; border: 1px solid rgba(125,39,96,.16); border-radius: 16px; background: rgba(255,255,255,.74); text-align: center; }
 .tournament-score b { color: var(--accent); font-family: var(--display); font-size: 42px; line-height: 1; }
 .tournament-score span { color: var(--muted); font-size: 11px; font-weight: 700; }
-.round-progress { display: grid; grid-template-columns: repeat(5, 1fr); margin: 18px 0 0; padding: 0; list-style: none; }
+.round-progress { display: grid; margin: 18px 0 0; padding: 0; list-style: none; }
 .round-progress li { position: relative; display: grid; justify-items: center; gap: 5px; color: var(--muted); }
 .round-progress li::before { position: absolute; top: 15px; right: 50%; z-index: -1; width: 100%; height: 2px; background: var(--border); content: ""; }
 .round-progress li:first-child::before { display: none; }
@@ -346,6 +346,9 @@ details[open] > summary::after { content: "−"; }
   .dashboard-stats div { min-width: 0; }
   .tournament-score { min-width: 82px; padding: 12px; }
   .round-progress li small { display: none; }
+  .round-progress li span { width: min(7vw, 32px); height: min(7vw, 32px); font-size: 12px; }
+  .round-progress li::before { top: min(3.5vw, 16px); }
+  .round-progress li.current span { box-shadow: 0 0 0 2px var(--accent-soft); }
   .players-grid, .player-list, .actions, .manual-seating-form { grid-template-columns: 1fr; }
   .actions .button { margin-top: 9px; }
   .archive-form { grid-template-columns: 1fr; }

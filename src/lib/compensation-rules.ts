@@ -1,3 +1,4 @@
+import { MIN_ROUNDS, MAX_ROUNDS } from "./input-limits";
 import { scoreStringFromUnits } from "./scoring-rules";
 
 export type CompensationGame = {
@@ -8,8 +9,10 @@ export type CompensationGame = {
 };
 
 export function compensationBase(distance: number) {
-  if (distance !== 5) throw new Error("MVP поддерживает дистанцию ровно 5 игр");
-  return 2;
+  if (!Number.isInteger(distance) || distance < MIN_ROUNDS || distance > MAX_ROUNDS) {
+    throw new Error("Некорректная дистанция миникапа");
+  }
+  return Math.round(distance * 0.4);
 }
 
 export function isQualifyingFirstNightKill(game: CompensationGame) {

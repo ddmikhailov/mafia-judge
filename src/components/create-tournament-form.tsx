@@ -1,5 +1,6 @@
 "use client";
 
+import { DEFAULT_ROUNDS, MAX_ROUNDS, MIN_ROUNDS } from "@/lib/input-limits";
 import { useActionState } from "react";
 import { createTournamentAction, type CreateTournamentState } from "@/app/actions";
 
@@ -13,6 +14,15 @@ export function CreateTournamentForm() {
       <div className="field">
         <label htmlFor="name">Название миникапа</label>
         <input id="name" name="name" placeholder="Например, Кубок клуба" maxLength={120} required />
+      </div>
+      <div className="field">
+        <label htmlFor="roundCount">Количество игр</label>
+        <select id="roundCount" name="roundCount" defaultValue={DEFAULT_ROUNDS} required>
+          {Array.from({ length: MAX_ROUNDS - MIN_ROUNDS + 1 }, (_, index) => {
+            const count = MIN_ROUNDS + index;
+            return <option key={count} value={count}>{count} игр</option>;
+          })}
+        </select>
       </div>
       <div className="players-grid">
         {Array.from({ length: 10 }, (_, index) => (

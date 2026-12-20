@@ -20,7 +20,16 @@ describe("создание миникапа", () => {
     expect(() => prepareTournament({ name: "Кубок", nicknames })).toThrow(/уникальными/);
   });
 
-  it("создаёт данные ровно для пяти туров", () => {
+  it.each([5, 6, 7, 8, 9, 10])("создаёт %i последовательных туров", (roundCount) => {
+    const prepared = prepareTournament({ name: "Кубок", nicknames: tenPlayers, roundCount });
+    expect(prepared.rounds).toEqual(Array.from({ length: roundCount }, (_, index) => ({ number: index + 1 })));
+  });
+
+  it.each([0, 4, 11, 6.5, NaN, "7", null])("отклоняет недопустимую дистанцию %s", (roundCount) => {
+    expect(() => prepareTournament({ name: "Кубок", nicknames: tenPlayers, roundCount })).toThrow();
+  });
+
+  it("по умолчанию создаёт данные ровно для пяти туров", () => {
     expect(prepareTournament({ name: "Кубок", nicknames: tenPlayers }).rounds).toEqual([
       { number: 1 }, { number: 2 }, { number: 3 }, { number: 4 }, { number: 5 },
     ]);

@@ -8,12 +8,14 @@ import {
 
 export const DEFAULT_ORGANIZATION_ID = "default-organization";
 
-export async function createTournament(input: { name: string; nicknames: string[] }, context: { actorUserId?: string } = {}) {
+export async function createTournament(input: { name: string; nicknames: string[]; roundCount?: number }, context: { actorUserId?: string } = {}) {
   const prepared = prepareTournament(input);
   return prisma.$transaction(async (tx) => {
     const tournament = await tx.tournament.create({
       data: {
         name: prepared.name,
+        roundCount: prepared.rounds.length,
+        compensationDistance: prepared.rounds.length,
         organization: { connect: { id: DEFAULT_ORGANIZATION_ID } },
         players: { create: prepared.players.map((entry, index) => ({ nicknameNormalized: entry.nicknameNormalized, registrationOrder: index + 1, player: { create: { nickname: entry.nickname } } })) },
         rounds: { create: prepared.rounds.map(({ number }) => ({ number, game: { create: {} } })) },
@@ -21,7 +23,7 @@ export async function createTournament(input: { name: string; nicknames: string[
       },
       select: { id: true },
     });
-    if (context.actorUserId) await tx.tournamentEvent.create({ data: { tournamentId: tournament.id, type: "TOURNAMENT_CREATED", actorUserId: context.actorUserId, payload: { name: prepared.name } } });
+    if (context.actorUserId) await tx.tournamentEvent.create({ data: { tournamentId: tournament.id, type: "TOURNAMENT_CREATED", actorUserId: context.actorUserId, payload: { name: prepared.name, roundCount: prepared.rounds.length } } });
     return tournament;
   });
 }

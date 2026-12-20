@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { DomainError } from "./errors";
 import { Prisma } from "../../generated/prisma/client";
 import { basePoints, scoreStringFromUnits, scoreUnits, sumPenaltyPoints, totalWithoutCompensation, validateJudgeAdditional } from "./scoring-rules";
 import { compensationBase, compensationForGame, type CompensationGame } from "./compensation-rules";
@@ -159,7 +160,7 @@ export async function closeGameScoring(gameId: string, inputs: readonly GameScor
     const completed = await tx.round.count({ where: { tournamentId: game.round.tournamentId, status: "COMPLETED" } });
     await tx.tournament.update({
       where: { id: game.round.tournamentId },
-      data: { scoringStatus: completed === 5 ? "READY_TO_FINALIZE" : "ACTIVE" },
+      data: { scoringStatus: completed === game.round.tournament.roundCount ? "READY_TO_FINALIZE" : "ACTIVE" },
     });
     await gameAudit(tx, gameId, "GAME_SCORE_LOCKED", { scoreCount: scores.length }, undefined, context.actorUserId);
     await gameAudit(tx, gameId, "ROUND_COMPLETED", { roundNumber: game.round.number }, undefined, context.actorUserId);
@@ -189,7 +190,14 @@ export async function overrideGameScore(input: {
     if (input.penaltyValue && scoreUnits(input.penaltyValue) !== 0) {
       await tx.penalty.create({ data: { gameId: game.id, gameSeatId: target.id, value: input.penaltyValue, type: "SCORING_OVERRIDE", isOverride: true, comment: reason } });
     }
-    if (input.manualCompensationPoints) scoreUnits(input.manualCompensationPoints);
+    if (input.manualCompensationPoints != null) {
+      const firstShot = await tx.nightAction.findFirst({
+        where: { gameId: game.id, nightNumber: 2, type: "SHOT", result: "KILL", undoneAt: null },
+      });
+      if (game.winner !== "DRAW" || firstShot?.targetSeat !== target.seatNumber || target.team !== "RED") {
+        throw new DomainError("Ручной КБ доступен только при ничьей для первого отстрелянного игрока красной команды.");
+      }
+    }
     const freshPenalties = await tx.penalty.findMany({ where: { gameSeatId: target.id, undoneAt: null } });
     const penalty = sumPenaltyPoints(freshPenalties.map((item) => item.value));
     const source = sourceScore(game, target.id);
@@ -217,6 +225,11 @@ export async function overrideGameScore(input: {
       new: { judgeAdditionalPoints: input.judgeAdditionalPoints, penaltyPoints: penalty, manualCompensationPoints: input.manualCompensationPoints ?? target.score.manualCompensationPoints?.toString() ?? null },
     }, reason, context.actorUserId);
     await tx.tournament.update({ where: { id: game.round.tournamentId }, data: { scoringStatus: "NEEDS_RECALCULATION", finalizedAt: null, status: "ACTIVE" } });
+    // A changed score can merge previously independent groups of tied players.
+    await tx.tournamentScore.updateMany({
+      where: { tournamentId: game.round.tournamentId, drawLotOrder: { not: null } },
+      data: { drawLotOrder: null },
+    });
     await tournamentAudit(tx, game.round.tournamentId, "TOURNAMENT_FINALIZATION_INVALIDATED", { gameId: game.id, gameSeatId: target.id }, reason, context.actorUserId);
     return { duplicate: false };
   });
@@ -276,7 +289,9 @@ export async function finalizeTournament(tournamentId: string, context: Mutation
     if (tournament.status === "FINISHED" && tournament.scoringStatus === "FINALIZED") return { status: "FINALIZED" as const };
     if (tournament.archivedAt) throw new Error("Архивный турнир нельзя финализировать");
     await tournamentAudit(tx, tournamentId, "TOURNAMENT_FINALIZATION_STARTED", {}, undefined, context.actorUserId);
-    if (tournament.players.length !== 10 || tournament.rounds.length !== 5 || tournament.rounds.some((round) => round.status !== "COMPLETED" || round.game?.status !== "COMPLETED" || round.game.scores.length !== 10)) {
+    if (tournament.players.length !== 10 || tournament.rounds.length !== tournament.roundCount ||
+        tournament.compensationDistance !== tournament.roundCount ||
+        tournament.rounds.some((round, index) => round.number !== index + 1 || round.status !== "COMPLETED" || round.game?.status !== "COMPLETED" || round.game.scores.length !== 10)) {
       await tournamentAudit(tx, tournamentId, "TOURNAMENT_FINALIZATION_BLOCKED", { reason: "INCOMPLETE_GAMES" }, undefined, context.actorUserId);
       return { status: "INCOMPLETE_GAMES" as const };
     }
@@ -371,7 +386,7 @@ export async function finalizeTournament(tournamentId: string, context: Mutation
     await tx.tournament.update({ where: { id: tournamentId }, data: { scoringStatus: "FINALIZED", finalizedAt: new Date(), status: "FINISHED" } });
     await tournamentAudit(tx, tournamentId, "TOURNAMENT_FINALIZED", { ranks: ranking.ordered.map((item) => ({ playerId: item.playerId, rank: item.finalRank })) }, undefined, context.actorUserId);
     return { status: "FINALIZED" as const };
-  });
+  }, { timeout: 30_000 });
 }
 
 export async function overrideDrawCompensation(input: { tournamentId: string; gameSeatId: string; value: string; reason: string }, context: MutationContext = {}) {

@@ -10,7 +10,7 @@ import { closeGameScoring, finalizeTournament, overrideDrawCompensation, overrid
 import { requireUser } from "@/lib/auth/session";
 import { canApproveHeadJudge, requireGameAccess, requireRole, requireRoundAccess, requireTournamentAccess } from "@/lib/authorization";
 import { publicError, DomainError } from "@/lib/errors";
-import { boundedComment, boundedReason, parseFiniteDecimal } from "@/lib/input-limits";
+import { boundedComment, boundedReason, parseFiniteDecimal, DEFAULT_ROUNDS } from "@/lib/input-limits";
 import { validateOverride } from "@/lib/manual-override";
 import { consumeRateLimit } from "@/lib/rate-limit";
 import { PROTOCOL_MARKS } from "@/lib/protocol";
@@ -30,7 +30,13 @@ export async function createTournamentAction(_state: CreateTournamentState, form
     const user = await requireUser();
     requireRole(user, "SUPER_ADMIN", "HEAD_JUDGE");
     consumeRateLimit(`create-tournament:${user.id}`, 5, 10 * 60 * 1000);
-    tournamentId = (await createTournament({ name: String(formData.get("name") ?? ""), nicknames: Array.from({ length: 10 }, (_, index) => String(formData.get(`nickname-${index}`) ?? "")) }, { actorUserId: user.id })).id;
+    const rawCount = formData.get("roundCount");
+    const roundCount = rawCount === null ? DEFAULT_ROUNDS : Number(z.string().regex(/^([5-9]|10)$/, "Выберите от 5 до 10 игр").parse(rawCount));
+    tournamentId = (await createTournament({
+      name: String(formData.get("name") ?? ""),
+      roundCount,
+      nicknames: Array.from({ length: 10 }, (_, index) => String(formData.get(`nickname-${index}`) ?? "")),
+    }, { actorUserId: user.id })).id;
   } catch (error) {
     return { error: publicError(error, "Не удалось создать миникап.").message };
   }

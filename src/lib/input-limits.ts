@@ -1,6 +1,9 @@
 import { z } from "zod";
 
 export const TOURNAMENT_NAME_MAX = 120;
+export const MIN_ROUNDS = 5;
+export const MAX_ROUNDS = 10;
+export const DEFAULT_ROUNDS = 5;
 export const NICKNAME_MAX = 60;
 export const COMMENT_MAX = 500;
 export const OVERRIDE_REASON_MAX = 500;

@@ -16,7 +16,18 @@ const qualifying = (redResult: CompensationGame["redResult"]): CompensationGame 
 });
 
 describe("compensation", () => {
-  it("uses B=2 for five games", () => expect(compensationBase(5)).toBe(2));
+  it.each([[5, 2], [6, 2], [7, 3], [8, 3], [9, 4], [10, 4]])("distance %i has base %i", (distance, expected) => {
+    expect(compensationBase(distance)).toBe(expected);
+  });
+  it.each([4, 11, 5.5, NaN])("rejects invalid distance %s", (distance) => {
+    expect(() => compensationBase(distance)).toThrow();
+  });
+  it("rounds each seven-game award to thousandths before summing", () => {
+    const base = compensationBase(7);
+    expect([1, 2, 3, 4, 5].map(i => [cil(i, base), ciw(i, base)])).toEqual([
+      ["0.167", "0.083"], ["0.333", "0.167"], ["0.5", "0.25"], ["0.5", "0.333"], ["0.5", "0.4"],
+    ]);
+  });
   it("calculates Cil and cap", () => {
     expect(cil(1)).toBe("0.25");
     expect(cil(2)).toBe("0.5");

@@ -110,7 +110,7 @@ async function ScoringScreen({ gameId, error, saved, user }: { gameId: string; e
         <select name="gameSeatId">{game.seats.map((seat) => <option value={seat.id} key={seat.id}>№{seat.seatNumber} {seat.player.nickname}</option>)}</select>
         <input name="judgeAdditionalPoints" inputMode="decimal" placeholder="Новое ДБ" required />
         <input name="penaltyValue" inputMode="decimal" placeholder="Доп. штраф, например -0.2 (необязательно)" />
-        <input name="manualCompensationPoints" inputMode="decimal" placeholder="Ручной КБ (необязательно)" />
+        {game.winner === "DRAW" ? <input name="manualCompensationPoints" inputMode="decimal" placeholder="КБ за первый отстрел при ничьей" /> : null}
         <input name="reason" maxLength={500} placeholder="Причина (обязательно)" required />
         <PendingSubmit>Применить и потребовать пересчёт</PendingSubmit>
       </form></details> : null}

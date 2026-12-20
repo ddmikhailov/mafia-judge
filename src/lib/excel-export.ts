@@ -17,7 +17,7 @@ export async function buildTournamentWorkbook(tournamentId: string) {
   const playerName = new Map(tournament.players.map((entry) => [entry.playerId, entry.player.nickname]));
   const gameScores = new Map(tournament.players.map((entry) => [entry.playerId, tournament.rounds.map((round) => round.game!.scores.find((score) => score.playerId === entry.playerId)!)]));
   const totalsData: SheetData = [
-    ["Место", "Игрок", "Игра 1", "Игра 2", "Игра 3", "Игра 4", "Игра 5", "Победы", "ДБ", "ТЧ", "Штрафы", "КБ", "Итого"].map((value) => textCell(value, true)),
+    ["Место", "Игрок", ...tournament.rounds.map(round => `Игра ${round.number}`), "Победы", "ДБ", "ТЧ", "Штрафы", "КБ", "Итого"].map((value) => textCell(value, true)),
     ...[...tournament.scores].sort((a, b) => a.finalRank! - b.finalRank!).map((score) => [
       numberCell(score.finalRank!, true), textCell(playerName.get(score.playerId)), ...gameScores.get(score.playerId)!.map((gameScore) => numberCell(gameScore.finalTotal)), numberCell(score.wins, true), numberCell(score.judgeAdditionalTotal), numberCell(score.blackTripleTotal), numberCell(score.penaltyTotal), numberCell(score.compensationTotal), numberCell(score.total),
     ]),
@@ -34,7 +34,7 @@ export async function buildTournamentWorkbook(tournamentId: string) {
   }
 
   const sheets = [
-    { data: totalsData, sheet: "Итоги", columns: columns([9, 22, 11, 11, 11, 11, 11, 10, 10, 10, 11, 10, 12]), stickyRowsCount: 1 },
+    { data: totalsData, sheet: "Итоги", columns: columns([9, 22, ...tournament.rounds.map(() => 11), 10, 10, 10, 11, 10, 12]), stickyRowsCount: 1 },
     { data: gamesData, sheet: "Игры", columns: columns([8, 8, 22, 14, 13, 19, 15, 10, 10, 11, 10, 12]), stickyRowsCount: 1 },
   ];
   return { sheetNames: sheets.map((sheet) => sheet.sheet), rowCounts: sheets.map((sheet) => sheet.data.length), toBuffer: () => writeExcelFile(sheets).toBuffer() };
